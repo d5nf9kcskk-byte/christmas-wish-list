@@ -1183,6 +1183,7 @@ function card(i, mine) {
         <details class="more relative" onclick="event.stopPropagation()">
           <summary class="w-11 h-11 -m-2 grid place-items-center rounded-full cursor-pointer text-xl leading-none hover:bg-orange-50" aria-label="More actions">⋯</summary>
           <div class="absolute right-0 bottom-full mb-1 bg-white rounded-xl shadow-lg p-1 flex flex-col z-20 min-w-[7.5rem] text-sm" onclick="this.parentElement.open=false">
+            ${mine ? '' : `<button class="menuit" onclick="openSheet(${i.id})">🎁 Claim / Bought</button>`}
             <button class="menuit" onclick="shareItem(${i.id})">↗ Share</button>
             ${mine ? `<button class="menuit" onclick="openItem(${i.id})">✏️ Edit</button><button class="menuit text-[#c0392b]" onclick="delItem(${i.id})">🗑 Delete</button>` : ''}
           </div>
