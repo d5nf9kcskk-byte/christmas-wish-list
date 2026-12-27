@@ -1,6 +1,6 @@
 -- Admin password reset. Run once in Supabase > SQL Editor, AFTER admin.sql. Safe to run again.
 -- Lets the admin (is_admin()) set a new password for any family member from the 🛠 Admin screen.
--- "Forgot password?" on the sign-in screen needs no SQL: it uses Supabase's own reset email.
+-- "Forgot password?" on the sign-in screen sends people to Grant, who uses this.
 
 create or replace function admin_set_password(p_user uuid, p_password text) returns void
 language plpgsql security definer set search_path = public, extensions
