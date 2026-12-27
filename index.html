@@ -201,7 +201,10 @@
         <button class="btn red flex-1">Sign in</button>
         <button type="button" id="signup" class="btn ghost flex-1">Sign up</button>
       </div>
-      <button type="button" id="forgot" class="w-full text-sm underline opacity-80 min-h-11">Forgot password?</button>
+      <div class="flex gap-2">
+        <button type="button" id="forgotEmail" class="flex-1 font-semibold underline min-h-11">Forgot email?</button>
+        <button type="button" id="forgot" class="flex-1 font-semibold underline min-h-11">Forgot password?</button>
+      </div>
     </form>
   </section>
 
@@ -445,6 +448,23 @@
     <button class="btn red flex-1">Save</button>
   </div>
 </form></dialog>
+
+<dialog id="hintDlg"><form id="hintForm" class="p-6 space-y-3">
+  <h3 class="font-xmas text-3xl outline-none" tabindex="-1" autofocus>Forgot your email? 📧</h3>
+  <p>Type your name the way it shows on your list, and you'll see a hint of the email you signed up with.</p>
+  <input id="hintName" required maxlength="60" placeholder="Name on your list" aria-label="Name on your list" class="inp" autocomplete="name">
+  <div id="hintOut" role="status" class="space-y-2 break-words"></div>
+  <div class="flex gap-2">
+    <button type="button" class="btn ghost flex-1" onclick="closeDlg(hintDlg)">Close</button>
+    <button class="btn red flex-1">Show hint</button>
+  </div>
+</form></dialog>
+
+<dialog id="forgotDlg"><div class="p-6 space-y-3">
+  <h3 class="font-xmas text-3xl outline-none" tabindex="-1" autofocus>Forgot your password? 🔑</h3>
+  <p>Ask Grant, and he can set a new one for you. Then sign in here with your email and the new password.</p>
+  <button class="btn red w-full" onclick="closeDlg(forgotDlg)">OK</button>
+</div></dialog>
 
 <dialog id="advDlg"><div class="p-6 space-y-3 text-center">
   <h3 id="advTitle" class="font-xmas text-3xl"></h3>
@@ -826,11 +846,21 @@ $('#signup').onclick = async () => {
   toast(error ? error.message : data.session ? 'Welcome! 🎄' : 'Check your email to confirm, then sign in.');
 };
 $('#logout').onclick = () => sb.auth.signOut();
-$('#forgot').onclick = async () => {
-  const email = $('#email').value.trim();
-  if (!email || !$('#email').reportValidity()) return toast('Type your email first, then tap Forgot password.');
-  const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: BASE});
-  toast(error ? error.message : 'Check your email for a link to set a new password 📧 No email in a few minutes? Ask Grant to reset it.');
+// No reset email here: Supabase's built-in mailer only reaches the project's own team, so the family would wait for nothing.
+// With custom SMTP set up, this can call sb.auth.resetPasswordForEmail(email, {redirectTo: BASE}) again; the link's landing below still works.
+$('#forgot').onclick = () => $('#forgotDlg').showModal();
+$('#forgotEmail').onclick = () => { $('#hintForm').reset(); $('#hintOut').textContent = ''; $('#hintDlg').showModal(); };
+$('#hintForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('#hintName').value.trim(), out = $('#hintOut');
+  if (!name) return toast('Type your name first.');
+  out.textContent = 'Looking…';
+  const {data, error} = await sb.rpc('email_hint', {p_name: name}); // email_hint.sql: masked in the database
+  out.innerHTML = error ? "<p>That didn't work just now. Try again, or ask Grant. He can look it up.</p>"
+    : !data.length ? '<p>No list has that name. Check the spelling, or ask Grant. He can look it up.</p>'
+    : `<p>${data.length > 1 ? 'More than one list has that name. Yours is one of these:' : 'You signed up with:'}</p>
+       ${data.map(h => `<p class="font-bold text-lg">${esc(h)}</p>`).join('')}
+       <p class="text-sm">Still not sure? Ask Grant. He can look it up.</p>`;
 };
 // One dialog for both: the reset-email link (pwFor = null, sets your own) and the admin setting someone else's.
 let pwFor = null;
