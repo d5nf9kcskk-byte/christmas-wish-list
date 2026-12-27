@@ -349,10 +349,12 @@
         <input id="admName" maxlength="60" class="inp flex-1 min-w-0" aria-label="Display name" placeholder="Display name">
         <button class="btn ghost flex-none" onclick="saveAdmName()">Save name</button>
       </div>
-      <button class="btn ghost w-full" onclick="openPw($('#admWho').value)">🔑 Set a new password for them</button>
+      <div id="admMail" class="hidden"></div>
+      <button class="btn green w-full" onclick="openPw($('#admWho').value)">🔑 Set a new password for them</button>
     </div>
     <div class="flex justify-end mb-3"><button class="btn red" onclick="openItem()">+ Add wish for them</button></div>
     <div id="admList" class="space-y-3"></div>
+    <div id="admNoProf" class="card p-4 space-y-3 mt-8 hidden"></div>
   </section>
   <footer class="reveal rv-t relative overflow-hidden text-center text-sm pb-12 pt-4"><span class="opacity-60">Made with ❤️ for the family · 🎄 Merry Christmas 🎁</span><button id="orn" type="button" aria-label="Ornament"></button><span id="deer" aria-hidden="true">🦌🦌🛷</span></footer>
 </main>
@@ -1499,16 +1501,33 @@ async function autofill() {
 }
 
 // ---------- admin: fix anyone's list (admin.sql's RLS is the real lock; this is just the screen) ----------
-let admItems = [];
+let admItems = [], admMails = [];
 const inAdm = () => !$('#adminView').classList.contains('hidden');
 async function openAdmin() {
   const keep = $('#admWho').value;
   $('#admWho').innerHTML = fam.map(f => `<option value="${f.id}">${esc(f.name)}${f.id === uid ? ' (me)' : ''}</option>`).join('');
   if (keep) $('#admWho').value = keep;
+  // admin_emails.sql; if it is missing or fails, only the email parts stay hidden
+  const {data, error} = await sb.rpc('admin_emails');
+  admMails = error ? [] : data || [];
+  const extra = admMails.filter(m => !m.name);
+  $('#admNoProf').classList.toggle('hidden', !extra.length);
+  $('#admNoProf').innerHTML = `<div><h3 class="font-semibold">Accounts with no profile</h3>
+    <p class="text-sm opacity-70">Signed up but never finished, or signed up twice.</p></div>` + extra.map(m => `<div class="space-y-2">${mailRow(m)}
+      <button class="btn ghost w-full" onclick="openPw('${m.id}')">🔑 Set a new password for this account</button></div>`).join('');
   await loadAdmin(); show('adminView');
 }
+const mailRow = m => `<div class="flex items-center gap-3 bg-orange-50 rounded-xl px-3 py-2">
+  <p class="flex-1 min-w-0"><span class="block text-sm opacity-70">Sign-in email</span><span class="font-semibold break-all select-all">${esc(m.email || 'None on file')}</span></p>
+  ${m.email ? `<button class="btn ghost text-sm flex-none" onclick="copyMail('${m.id}')" aria-label="Copy email">Copy</button>` : ''}</div>`;
+async function copyMail(id) {
+  try { await navigator.clipboard.writeText(admMails.find(m => m.id === id).email); toast('Email copied'); }
+  catch { toast("Couldn't copy. Press and hold the email instead."); }
+}
 async function loadAdmin() {
-  const id = $('#admWho').value;
+  const id = $('#admWho').value, mail = admMails.find(m => m.id === id);
+  $('#admMail').classList.toggle('hidden', !mail);
+  $('#admMail').innerHTML = mail ? mailRow(mail) : '';
   // no claims(*) here: the admin view never shows who claimed what
   const {data, error} = await sb.from('items').select('*').eq('owner', id).order('desire', {ascending: false}).order('created_at');
   if (error) return toast(error.message);
